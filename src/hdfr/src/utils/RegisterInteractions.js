@@ -20,6 +20,7 @@ const wiki_1 = require("../interactions/commands/wiki");
 const sanction_1 = require("../../../share/interactions/commands/moderate_members/sanction");
 const StratagemHeroLogic_1 = require("../sub_games/StratagemHero/StratagemHeroLogic");
 const gounie_1 = require("../interactions/commands/gounie");
+const help_1 = require("../interactions/commands/help");
 const automaton_translate_1 = require("../interactions/context-menu/automaton_translate");
 const delete_occurence_1 = require("../../../share/interactions/context-menu/delete_occurence");
 const silent_report_1 = require("../interactions/context-menu/silent_report");
@@ -63,6 +64,7 @@ class RegisterInteraction {
             const sendasJson = yield HandlersPath_1.Handlers.load(BotType_1.BotType.HDFR, 'commands', 'sendas');
             const gounieJson = yield HandlersPath_1.Handlers.load(BotType_1.BotType.HDFR, 'commands', 'gounie');
             const lienJson = yield HandlersPath_1.Handlers.load(BotType_1.BotType.HDFR, 'commands', 'link');
+            const helpJson = yield HandlersPath_1.Handlers.load(BotType_1.BotType.HDFR, 'commands', 'help');
             this.manager.registerSlash(senateurJson.name, (interaction) => { return this.democraticRoulette.senateur(interaction); });
             this.manager.registerSlash(sanctionJson.name, sanction_1.sanction);
             this.manager.registerSlash(stratagemHeroJson.name, (interaction) => { return this.stratagemHeroLogic.stratagem_hero(interaction); });
@@ -72,6 +74,7 @@ class RegisterInteraction {
             this.manager.registerSlash(sendasJson.name, this.hdfrSendAs.send_as.bind(this.hdfrSendAs));
             this.manager.registerSlash(gounieJson.name, gounie_1.gounie);
             this.manager.registerSlash(lienJson.name, RequestLink_1.RequestLink.send_confirmation.bind(RequestLink_1.RequestLink));
+            this.manager.registerSlash(helpJson.name, help_1.help);
         });
     }
     button() {

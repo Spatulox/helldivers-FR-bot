@@ -21,7 +21,8 @@ const HANDLERS_PATHS = {
         'wiki',
         'sendas',
         "gounie",
-        "link"
+        "link",
+        "help"
     ],
     context_menu: [
         'automaton_translate',

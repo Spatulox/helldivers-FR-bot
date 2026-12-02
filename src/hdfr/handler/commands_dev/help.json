@@ -1,0 +1,17 @@
+{
+  "name": "help_dev",
+  "dm_permission": true,
+  "integration_types": [
+    0,
+    1
+  ],
+  "contexts": [
+    0,
+    1,
+    2
+  ],
+  "type": 1,
+  "description": "Politique de confidentialité et conditions d'utilisation du bot",
+  "options": [],
+  "command_scope": "global"
+}
