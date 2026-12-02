@@ -59,8 +59,12 @@ function getRateLimiter(rateLimiter, thing) {
  *
  * Contrairement au RateLimiter de discord.js-rate-limiter, la vérification et le décompte sont
  * séparés : un formulaire se vérifie à l'ouverture (`blockedUntil`) mais ne se décompte qu'à l'envoi
- * (`consume`), pour qu'un formulaire ouvert puis annulé ne coûte rien. L'état n'a pas à survivre à
- * un redémarrage : la fenêtre est courte.
+ * (`consume`), pour qu'un formulaire ouvert puis annulé ne coûte rien. Un redémarrage remet les
+ * quotas à zéro : rien n'est écrit sur disque, donc aucun ID d'utilisateur n'est stocké. Sur une
+ * fenêtre longue, appeler `purge` régulièrement pour que les ID ne restent pas en mémoire.
+ *
+ * Le RateLimiter de discord.js-rate-limiter ne convient qu'à une action par fenêtre : au-delà, il ne
+ * limite plus rien dès qu'un premier jeton s'est régénéré.
  */
 class SlidingWindowLimiter {
     constructor(max, windowMs) {
@@ -97,6 +101,25 @@ class SlidingWindowLimiter {
         timestamps.push(now);
         this.history.set(userId, timestamps);
         return true;
+    }
+    /** Actions encore possibles dans la fenêtre */
+    remaining(userId) {
+        return this.max - this.active(userId, Date.now()).length;
+    }
+    /** Annule la dernière action décomptée */
+    refund(userId) {
+        const timestamps = this.active(userId, Date.now());
+        timestamps.pop();
+        if (timestamps.length === 0) {
+            this.history.delete(userId);
+        }
+    }
+    /** Efface les horodatages sortis de la fenêtre, tous utilisateurs confondus */
+    purge() {
+        const now = Date.now();
+        for (const userId of [...this.history.keys()]) {
+            this.active(userId, now);
+        }
     }
 }
 exports.SlidingWindowLimiter = SlidingWindowLimiter;

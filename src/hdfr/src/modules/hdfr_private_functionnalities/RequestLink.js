@@ -18,6 +18,7 @@ const HDFRRoles_1 = require("../../utils/hdfr_list/HDFRRoles");
 const HandlersPath_1 = require("../../../../share/HandlersPath");
 const BotType_1 = require("../../../../share/BotType");
 const GlobalMemberManager_1 = require("../../../../share/managers/GlobalMemberManager");
+const rateLimiter_1 = require("../../utils/rateLimiter");
 /**
  * `/lien` : un utilisateur demande à poster un lien, la modération valide ou refuse.
  *
@@ -28,22 +29,21 @@ const GlobalMemberManager_1 = require("../../../../share/managers/GlobalMemberMa
  * - pseudo, lien, raison et lien de contexte, trop longs pour un customId, sont chacun dans un
  *   TextDisplay portant un id de composant fixe, relu au clic.
  *
- * Seul le quota (MAX_REQUESTS par WINDOW_MS) est persisté en cache : une fenêtre de 24 h doit
- * survivre à un redémarrage, sinon relancer le bot remettrait tous les compteurs à zéro.
+ * Le quota (MAX_REQUESTS par WINDOW_MS) n'est gardé qu'en mémoire, pour ne stocker aucun ID de membre
+ * sur l'hôte : un redémarrage remet les compteurs à zéro, sans effet sur les demandes en attente.
  */
-class RequestLink extends discord_module_1.ModuleWithCache {
+class RequestLink extends discord_module_1.Module {
     get events() {
         return {};
-    }
-    initData() {
-        return { history: {} };
     }
     constructor() {
         super();
         this.name = RequestLink.static_name;
         this.description = "Demande à la modération de valider un lien avant de le poster";
-        this.cacheKey = "request_link";
-        void this.loadCache();
+        this.limiter = new rateLimiter_1.SlidingWindowLimiter(RequestLink.MAX_REQUESTS, RequestLink.WINDOW_MS);
+        // Même module désactivé : les ID ne doivent pas rester en mémoire au-delà de la fenêtre
+        // (engagement de PRIVACY_POLICY.md)
+        setInterval(() => this.limiter.purge(), RequestLink.PURGE_INTERVAL_MS);
     }
     // Rôle pingé à chaque nouvelle demande : Police Militaire en prod, technicien en dev (le rôle de
     // modération n'existe pas sur le serveur de test).
@@ -76,12 +76,11 @@ class RequestLink extends discord_module_1.ModuleWithCache {
                 yield interaction.reply(this.ephemeral(simplediscordbot_1.ComponentManager.error("Le lien fourni n'est pas un lien valide. Il doit commencer par `http://` ou `https://`, sans espace.")));
                 return;
             }
-            // Les techniciens ne sont pas soumis au quota (tests, dépannage) : `quota` vaut alors `null`.
+            // Les techniciens ne sont pas soumis au quota (tests, dépannage).
             const unlimited = interaction.member instanceof discord_js_1.GuildMember && GlobalMemberManager_1.GlobalMemberManager.HDFR.isTechnician(interaction.member);
-            const quota = unlimited ? null : yield module.consume(request.userId);
-            if (quota && !quota.allowed) {
+            if (!unlimited && !module.limiter.consume(request.userId)) {
                 yield interaction.reply(this.ephemeral(simplediscordbot_1.ComponentManager.error(`Vous avez atteint la limite de ${this.MAX_REQUESTS} demandes de lien par 24 h.\n` +
-                    `Prochaine demande possible ${this.relativeTime(quota.nextAvailableAt)}.`)));
+                    `Prochaine demande possible ${this.relativeTime(module.limiter.blockedUntil(request.userId))}.`)));
                 return;
             }
             // Acquittement : la recherche du contexte et l'envoi peuvent dépasser les 2 s surveillées par
@@ -93,12 +92,12 @@ class RequestLink extends discord_module_1.ModuleWithCache {
             const sent = yield simplediscordbot_1.Bot.message.send(HDFRChannelID_1.HDFRChannelID.alert, Object.assign(Object.assign({}, simplediscordbot_1.ComponentManager.toMessage(this.createModoMessage(request))), { allowedMentions: { parse: [], roles: [this.PING_ROLE] } }));
             if (!sent) {
                 // La demande n'est jamais arrivée : elle ne doit pas coûter de quota.
-                if (quota)
-                    yield module.refund(request.userId);
+                if (!unlimited)
+                    module.limiter.refund(request.userId);
                 yield interaction.editReply(this.deferredReply(simplediscordbot_1.ComponentManager.error("Impossible de transmettre la demande à la modération")));
                 return;
             }
-            yield interaction.editReply(this.deferredReply(this.createUserMessage(quota)));
+            yield interaction.editReply(this.deferredReply(this.createUserMessage(unlimited ? null : module.limiter, request.userId)));
         });
     }
     static send_answer(interaction, confirmation) {
@@ -132,53 +131,6 @@ class RequestLink extends discord_module_1.ModuleWithCache {
             }
             // Retire les boutons pour empêcher un second traitement de la même demande.
             yield interaction.editReply({ components: [this.createModoMessage(request, { confirmed: confirmation, modId: interaction.user.id })] });
-        });
-    }
-    /**
-     * Décompte une demande du quota de l'utilisateur, en fenêtre glissante. Les horodatages sortis de
-     * la fenêtre sont purgés au passage, ce qui garde le cache borné.
-     */
-    consume(userId) {
-        return __awaiter(this, void 0, void 0, function* () {
-            const now = Date.now();
-            const timestamps = this.activeTimestamps(userId, now);
-            if (timestamps.length >= RequestLink.MAX_REQUESTS) {
-                return { allowed: false, remaining: 0, nextAvailableAt: this.nextAvailableAt(timestamps) };
-            }
-            timestamps.push(now);
-            yield this.saveTimestamps(userId, timestamps);
-            return {
-                allowed: true,
-                remaining: RequestLink.MAX_REQUESTS - timestamps.length,
-                nextAvailableAt: this.nextAvailableAt(timestamps),
-            };
-        });
-    }
-    /** Annule la dernière demande décomptée. */
-    refund(userId) {
-        return __awaiter(this, void 0, void 0, function* () {
-            const timestamps = this.activeTimestamps(userId, Date.now());
-            timestamps.pop();
-            yield this.saveTimestamps(userId, timestamps);
-        });
-    }
-    activeTimestamps(userId, now) {
-        var _a;
-        return ((_a = this.cache.history[userId]) !== null && _a !== void 0 ? _a : []).filter(t => now - t < RequestLink.WINDOW_MS);
-    }
-    nextAvailableAt(timestamps) {
-        const oldest = timestamps[0];
-        return oldest === undefined ? null : oldest + RequestLink.WINDOW_MS;
-    }
-    saveTimestamps(userId, timestamps) {
-        return __awaiter(this, void 0, void 0, function* () {
-            if (timestamps.length === 0) {
-                delete this.cache.history[userId];
-            }
-            else {
-                this.cache.history[userId] = timestamps;
-            }
-            yield this.writeCache();
         });
     }
     /**
@@ -327,14 +279,16 @@ class RequestLink extends discord_module_1.ModuleWithCache {
         }
         return null;
     }
-    /** `quota` à `null` : demandeur exempté du quota. */
-    static createUserMessage(quota) {
+    /** `limiter` à `null` : demandeur exempté du quota. */
+    static createUserMessage(limiter, userId) {
+        var _a;
+        const remaining = (_a = limiter === null || limiter === void 0 ? void 0 : limiter.remaining(userId)) !== null && _a !== void 0 ? _a : null;
         return simplediscordbot_1.ComponentManager.simple("Demande envoyée, en attente de validation par la modération.\n" +
             "-# La modération étant bénévole, le délai de réponse peut varier.\n\n" +
             "⚠️ **Tout lien volontairement provocant, choquant ou envoyé dans le seul but de nuire au staff sera sanctionné.**\n\n" +
-            (quota
-                ? `Demandes restantes : **${quota.remaining}/${this.MAX_REQUESTS}** sur 24 h` +
-                    (quota.remaining === 0 ? ` — prochaine demande possible ${this.relativeTime(quota.nextAvailableAt)}` : "")
+            (limiter
+                ? `Demandes restantes : **${remaining}/${this.MAX_REQUESTS}** sur 24 h` +
+                    (remaining === 0 ? ` — prochaine demande possible ${this.relativeTime(limiter.blockedUntil(userId))}` : "")
                 : "Demandes restantes : **illimitées** (technicien)"), simplediscordbot_1.SimpleColor.minecraft);
     }
     /**
@@ -374,6 +328,7 @@ RequestLink.CONFIRM_PREFIX = `${RequestLink.BUTTON_PREFIX}confirm:`;
 RequestLink.CANCEL_PREFIX = `${RequestLink.BUTTON_PREFIX}cancel:`;
 RequestLink.MAX_REQUESTS = 3;
 RequestLink.WINDOW_MS = simplediscordbot_1.Time.hour.HOUR_24.toMilliseconds();
+RequestLink.PURGE_INTERVAL_MS = simplediscordbot_1.Time.hour.HOUR_01.toMilliseconds();
 // Ids de composants Components V2 : arbitraires, mais doivent rester stables pour relire les
 // demandes déjà postées.
 RequestLink.LINK_COMPONENT_ID = 1001;

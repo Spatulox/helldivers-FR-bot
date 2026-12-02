@@ -67,9 +67,9 @@ in a private channel of the Bot's monitoring server, only accessible to the peop
 Bot and review the scam image bank.
 
 4.4 Scam image bank
-Perceptual hashes (fingerprints) of images recognised as scams, with their review status and the user
-ID of the technician who reviewed them. A hash cannot be turned back into the image and is not linked
-to the author of the image.
+Perceptual hashes (fingerprints) of images recognised as scams, with their review status. A hash
+cannot be turned back into the image and is not linked to a user. The name of the technician who
+reviewed an image is only displayed on Discord, in the private channel mentioned in 4.3.
 
 4.5 Member profile
 On the HDFR server, the Bot reads members' nicknames, roles and server tag to apply the server
@@ -84,7 +84,8 @@ bot only. No member's presence is read or stored.
 
 4.7 Usage data
 - Link requests (`/lien`): the requester's user ID and the dates of their requests, to enforce a
-  limit of 3 requests per 24 hours. Entries older than 24 hours are deleted.
+  limit of 3 requests per 24 hours. They are only kept in memory, never written to the Bot's host, and
+  are erased within the hour following these 24 hours, or when the Bot restarts.
 - Activity statistics: aggregated numbers only (messages per minute, number of distinct authors,
   members in voice channels), kept for 7 days, without any user ID.
 - Feedback and wiki error reports sent through the Bot's forms: the text written and the author's
@@ -98,8 +99,8 @@ Data is processed based on legitimate interest: moderating the HDFR server, prot
 against scams, and operating the Bot's features.
 
 6. Data Storage and Security
-Data stored by the Bot (section 4.4 and 4.7, plus the identifiers of its own messages) is kept in
-files on the Bot's host. Copies listed in 4.3 are stored on Discord, in channels only accessible to
+Data stored by the Bot (scam image bank, activity statistics, identifiers of its own messages and of
+the MEE6 account) is kept in files on the Bot's host. Link request limits are only kept in memory. Copies listed in 4.3 are stored on Discord, in channels only accessible to
 moderators or to the Bot's maintainers. The Bot's host is managed by a hosting provider, which is
 responsible for the security of its infrastructure.
 
@@ -113,7 +114,8 @@ Data is not sold or shared with third parties, except:
 - Moderation copies (4.3): kept in the staff channels as long as needed for moderation; they can be
   deleted on request, unless they are needed to justify an ongoing sanction.
 - Scam image bank (4.4): kept as long as the image is used for scams.
-- Link requests (4.7): 24 hours. Activity statistics (4.7): 7 days.
+- Link requests (4.7): in memory only, erased within the hour following 24 hours, or when the Bot
+  restarts. Activity statistics (4.7): 7 days.
 
 9. User Rights (GDPR)
 You have the right to:

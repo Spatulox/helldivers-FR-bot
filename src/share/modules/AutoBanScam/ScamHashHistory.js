@@ -32,6 +32,8 @@ const ImageHashDetection_1 = require("./ImageHashDetection");
  * Les liens vers les messages d'origine ne vivent QUE dans ce message : la banque ne les garde pas
  * (le bot supprime ces messages de toute façon). À chaque réécriture, les lignes « Détections »
  * déjà affichées sont relues dans le message lui-même, et la nouvelle détection y est ajoutée.
+ * Le technicien qui a tranché (« Confirmée par », « Rejetée par ») suit la même règle : la banque
+ * retient seulement qu'un technicien a décidé, son nom est relu dans la fiche.
  * La banque ne garde pas non plus l'ID du message : la fiche est retrouvée dans le salon par
  * l'identifiant de l'entrée, qu'elle affiche, parmi les messages du bot (findMessage).
  *
@@ -65,6 +67,8 @@ const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 const SOURCES_SHOWN = 8;
 // Une ligne de détection telle que detectionLine l'écrit, pour la relire dans le message
 const DETECTION_LINE = /^<t:\d+:f> · /;
+// Technicien affiché par describeStatus, pour le relire dans le message
+const REVIEWER = /(?:Confirmée|Rejetée) par <@(\d+)>/;
 // Messages parcourus au plus pour retrouver une fiche, des plus récents aux plus anciens
 const SEARCH_LIMIT = 1000;
 // Raison enregistrée pour une image voisine ajoutée depuis une proposition
@@ -115,7 +119,7 @@ class ScamHashHistory {
                     return;
                 }
                 const image = this.buildAttachment(buffer, fileName);
-                const sent = yield simplediscordbot_1.Bot.message.send(channel, simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, scope, (_a = image === null || image === void 0 ? void 0 : image.url) !== null && _a !== void 0 ? _a : null, true, ScamHashHistory.withDetection([], context)), image != null ? [image.attachment] : null));
+                const sent = yield simplediscordbot_1.Bot.message.send(channel, simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, scope, (_a = image === null || image === void 0 ? void 0 : image.url) !== null && _a !== void 0 ? _a : null, true, ScamHashHistory.withDetection([], context), null), image != null ? [image.attachment] : null));
                 if (sent != null) {
                     ScamHashHistory.messageIds.set(entry.id, sent.id);
                 }
@@ -159,9 +163,10 @@ class ScamHashHistory {
      * ré-uploadée, la galerie pointe toujours sur le même `attachment://`.
      * @param context message de la nouvelle détection, à ajouter aux lignes déjà affichées ; null
      * pour une réécriture sans nouvelle détection (décision, promotion)
+     * @param reviewer technicien qui vient de trancher ; null pour garder celui déjà affiché
      */
     refresh(entry_1, scope_1) {
-        return __awaiter(this, arguments, void 0, function* (entry, scope, context = null) {
+        return __awaiter(this, arguments, void 0, function* (entry, scope, context = null, reviewer = null) {
             try {
                 const channel = yield this.findChannel();
                 if (channel == null) {
@@ -172,7 +177,8 @@ class ScamHashHistory {
                     return;
                 }
                 const detections = ScamHashHistory.withDetection(ScamHashHistory.readDetections(message), context);
-                yield message.edit(simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, scope, ScamHashHistory.attachedImage(message), false, detections)));
+                const shownReviewer = reviewer !== null && reviewer !== void 0 ? reviewer : ScamHashHistory.readReviewer(message);
+                yield message.edit(simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, scope, ScamHashHistory.attachedImage(message), false, detections, shownReviewer)));
             }
             catch (error) {
                 // Message supprimé à la main, salon inaccessible : rien de plus à faire
@@ -266,11 +272,26 @@ class ScamHashHistory {
     }
     /** Lignes de détection déjà affichées dans un message d'historique */
     static readDetections(message) {
+        return ScamHashHistory.readLines(message).filter(line => DETECTION_LINE.test(line));
+    }
+    /** Technicien déjà affiché dans la fiche, null si aucun n'a tranché */
+    static readReviewer(message) {
+        var _a;
+        for (const line of ScamHashHistory.readLines(message)) {
+            const reviewer = (_a = REVIEWER.exec(line)) === null || _a === void 0 ? void 0 : _a[1];
+            if (reviewer != null) {
+                return reviewer;
+            }
+        }
+        return null;
+    }
+    /** Toutes les lignes de texte d'un message Components V2 */
+    static readLines(message) {
         const lines = [];
         const walk = (components) => {
             for (const component of components) {
                 if (component.type == discord_js_1.ComponentType.TextDisplay && component.content != null) {
-                    lines.push(...component.content.split("\n").filter(line => DETECTION_LINE.test(line)));
+                    lines.push(...component.content.split("\n"));
                 }
                 if (Array.isArray(component.components)) {
                     walk(component.components);
@@ -283,8 +304,9 @@ class ScamHashHistory {
     /**
      * @param ping mention de Spatulox, à la publication seulement
      * @param detections lignes « Détections » à afficher, les plus récentes
+     * @param reviewer technicien qui a tranché, null si inconnu ou si personne ne l'a fait
      */
-    buildContainer(entry, scope, imageUrl, ping, detections) {
+    buildContainer(entry, scope, imageUrl, ping, detections, reviewer) {
         const container = simplediscordbot_1.ComponentManager.create({
             title: `## ${ScamHashHistory.statusTitle(entry.status)}`,
             color: ScamHashHistory.statusColor(entry.status),
@@ -300,7 +322,7 @@ class ScamHashHistory {
         }
         const bank = scope == "global" ? "banque globale (trois bots)" : "banque du serveur";
         simplediscordbot_1.ComponentManager.fields(container, [
-            { name: "Statut", value: this.describeStatus(entry, scope) },
+            { name: "Statut", value: this.describeStatus(entry, scope, reviewer) },
             { name: "Règle", value: `\`${entry.reason}\` — ${bank}` },
             { name: "Détections", value: ScamHashHistory.describeSources(detections) },
             { name: "Empreintes", value: `pHash \`${entry.phash}\` · dHash \`${entry.dhash}\`\n-# ${entry.id}` },
@@ -398,19 +420,19 @@ class ScamHashHistory {
             case "rejected": return simplediscordbot_1.SimpleColor.gray;
         }
     }
-    describeStatus(entry, scope) {
+    describeStatus(entry, scope, reviewer) {
         const count = ImageHashDetection_1.ImageHashDetection.distinctAuthors(entry);
         const authors = `${count}/${ImageHashDetection_1.ImageHashDetection.CONFIRMATION_AUTHORS} auteurs distincts`;
-        const reviewer = entry.reviewedBy != null ? ` par <@${entry.reviewedBy}>` : "";
+        const by = entry.reviewed ? ` par ${reviewer != null ? `<@${reviewer}>` : "un technicien"}` : "";
         switch (entry.status) {
             case "quarantine":
                 return scope == "global"
                     ? "En quarantaine : banque globale, seule la validation d'un technicien la confirme. L'OCR est relancé à chaque correspondance."
                     : `En quarantaine (${authors}) : l'OCR est relancé à chaque correspondance, aucune sanction sur la seule empreinte.`;
             case "confirmed":
-                return `Confirmée${reviewer || ` automatiquement (${authors})`} : une correspondance nette suffit, ban en prod.`;
+                return `Confirmée${by || ` automatiquement (${authors})`} : une correspondance nette suffit, ban en prod.`;
             case "rejected":
-                return `Rejetée${reviewer} : liste blanche, l'image n'est plus ni sanctionnée ni réajoutée.`;
+                return `Rejetée${by} : liste blanche, l'image n'est plus ni sanctionnée ni réajoutée.`;
         }
     }
     static describeSources(detections) {
@@ -426,14 +448,14 @@ class ScamHashHistory {
                 if (!(yield this.checkTechnician(interaction))) {
                     return;
                 }
-                const found = yield this.bank.setStatus(interaction.customId.slice(prefix.length), status, interaction.user.id);
+                const found = yield this.bank.setStatus(interaction.customId.slice(prefix.length), status);
                 if (found == null) {
                     yield this.replyError(interaction, "Empreinte introuvable dans les banques de ce bot.");
                     return;
                 }
                 // Le bouton cliqué est sur la fiche elle-même : inutile de la chercher
                 ScamHashHistory.messageIds.set(found.entry.id, interaction.message.id);
-                yield this.refresh(found.entry, found.scope);
+                yield this.refresh(found.entry, found.scope, null, interaction.user.id);
             }
             catch (error) {
                 simplediscordbot_1.Bot.log.error(`Historique des empreintes anti-scam : ${error}`);
@@ -466,7 +488,7 @@ class ScamHashHistory {
                     return;
                 }
                 const reason = proposal.requested ? REQUEST_REASON : PROPOSAL_REASON;
-                const entry = yield this.bank.addReviewed(proposal.hash, reason, proposal.scope, interaction.user.id);
+                const entry = yield this.bank.addReviewed(proposal.hash, reason, proposal.scope);
                 if (entry == null) {
                     yield message.edit(simplediscordbot_1.ComponentManager.toMessage(this.buildProposal(proposal.hash, proposal.scope, imageUrl, detections, { kind: "known" })));
                     yield this.replyError(interaction, "Une image ressemblante est déjà en banque : rien n'a été ajouté.");
@@ -474,7 +496,7 @@ class ScamHashHistory {
                 }
                 // La proposition devient la fiche de l'entrée : les prochaines réécritures la retrouvent
                 ScamHashHistory.messageIds.set(entry.id, message.id);
-                yield message.edit(simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, proposal.scope, imageUrl, false, detections)));
+                yield message.edit(simplediscordbot_1.ComponentManager.toMessage(this.buildContainer(entry, proposal.scope, imageUrl, false, detections, interaction.user.id)));
             }
             catch (error) {
                 simplediscordbot_1.Bot.log.error(`Proposition d'image voisine anti-scam : ${error}`);

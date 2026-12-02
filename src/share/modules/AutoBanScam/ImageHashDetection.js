@@ -79,8 +79,8 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
                 entry.status = "quarantine";
                 changed = true;
             }
-            if (entry.reviewedBy === undefined) {
-                entry.reviewedBy = null;
+            if (entry.reviewed === undefined) {
+                entry.reviewed = false;
                 changed = true;
             }
             if (entry.sources !== undefined) {
@@ -170,7 +170,7 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
                 changed = true;
                 continue;
             }
-            if (known.reviewedBy != null && entry.reviewedBy == null) {
+            if (known.reviewed && !entry.reviewed) {
                 continue;
             }
             if (JSON.stringify(known) != JSON.stringify(entry)) {
@@ -308,7 +308,7 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
                 reason,
                 added_at: Date.now(),
                 status: "quarantine",
-                reviewedBy: null
+                reviewed: false
             };
             const bank = scope == "global" ? this.globalBank : this.serverBank;
             const index = scope == "global" ? this.globalIndex : this.serverIndex;
@@ -328,14 +328,14 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
      * entre directement CONFIRMÉE, sans passer par la quarantaine.
      * @returns l'entrée créée, ou null si une entrée ressemblante existait déjà
      */
-    addReviewed(hash, reason, scope, reviewer) {
+    addReviewed(hash, reason, scope) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a, _b;
             const entry = yield this.add(hash, reason, scope, null);
             if (entry == null) {
                 return null;
             }
-            return (_b = (_a = (yield this.setStatus(entry.id, "confirmed", reviewer))) === null || _a === void 0 ? void 0 : _a.entry) !== null && _b !== void 0 ? _b : entry;
+            return (_b = (_a = (yield this.setStatus(entry.id, "confirmed"))) === null || _a === void 0 ? void 0 : _a.entry) !== null && _b !== void 0 ? _b : entry;
         });
     }
     /**
@@ -350,7 +350,7 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
             if (!this.serverBank.hashes.includes(entry)) {
                 return;
             }
-            if (entry.status == "confirmed" && entry.reviewedBy == null) {
+            if (entry.status == "confirmed" && !entry.reviewed) {
                 entry.status = "quarantine";
             }
             this.serverBank.hashes = this.serverBank.hashes.filter(other => other !== entry);
@@ -393,7 +393,7 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
      * « rejected » la passe en liste blanche.
      * @returns l'entrée modifiée et sa banque, null si l'identifiant est inconnu
      */
-    setStatus(id, status, reviewer) {
+    setStatus(id, status) {
         return __awaiter(this, void 0, void 0, function* () {
             yield this.ready;
             const found = this.findById(id);
@@ -401,7 +401,7 @@ class ImageHashDetection extends discord_module_1.ModuleWithCache {
                 return null;
             }
             found.entry.status = status;
-            found.entry.reviewedBy = reviewer;
+            found.entry.reviewed = true;
             yield this.writeBank(found.scope);
             return found;
         });
