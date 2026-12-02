@@ -42,7 +42,7 @@ class DebugPanel extends discord_module_1.ModuleWithCachedMessage {
     constructor() {
         super();
         this.name = DebugPanel.NAME;
-        this.description = "Staff debug actions (force counter, update members, anti-scam test, skip intrusion)";
+        this.description = "Staff debug actions (force counter, update members, anti-scam test, start / skip intrusion)";
         this.cacheKey = "debug_panel";
         this.ready = this.init();
     }
@@ -85,12 +85,17 @@ class DebugPanel extends discord_module_1.ModuleWithCachedMessage {
             "- **Update all members** *(technician)* : runs the 2-hour member scan now\n" +
             "- **Force counter** *(admin / technician)* : the bot posts the given number in the counter (logged with your name), the next expected number follows it\n" +
             "- **Arm anti-scam test** *(technician)* : your next message in a « ne rien écrire ici » channel, within 5 minutes, runs the anti-scam chain in test mode (no sanction)\n" +
+            "- **Start global / counter intrusion** *(technician)* : starts an Automaton intrusion now, without draw nor cooldown\n" +
             "- **Skip global / counter intrusion** *(technician)* : closes the running Automaton intrusion as solved");
         const buttons = simplediscordbot_1.ButtonManager.toMessage([
             simplediscordbot_1.ButtonManager.row([
                 simplediscordbot_1.ButtonManager.primary({ customId: DebugPanel.UPDATE_MEMBERS, label: "Update all members", emoji: "👥" }),
                 simplediscordbot_1.ButtonManager.primary({ customId: DebugPanel.FORCE_COUNTER, label: "Force counter", emoji: "🔢" }),
                 simplediscordbot_1.ButtonManager.danger({ customId: DebugPanel.ARM_SCAM_TEST, label: "Arm anti-scam test", emoji: "🧀" }),
+            ]),
+            simplediscordbot_1.ButtonManager.row([
+                simplediscordbot_1.ButtonManager.primary({ customId: DebugPanel.START_GLOBAL_INTRUSION, label: "Start global intrusion", emoji: "🤖" }),
+                simplediscordbot_1.ButtonManager.primary({ customId: DebugPanel.START_COUNTER_INTRUSION, label: "Start counter intrusion", emoji: "🤖" }),
             ]),
             simplediscordbot_1.ButtonManager.row([
                 simplediscordbot_1.ButtonManager.secondary({ customId: DebugPanel.SKIP_GLOBAL_INTRUSION, label: "Skip global intrusion", emoji: "⏭️" }),
@@ -179,6 +184,38 @@ class DebugPanel extends discord_module_1.ModuleWithCachedMessage {
             yield simplediscordbot_1.Bot.interaction.reply(interaction, simplediscordbot_1.EmbedManager.success(`Test armed : post a message in a « ne rien écrire ici » channel before <t:${Math.floor(expiresAt.getTime() / 1000)}:T>`), true);
         });
     }
+    static startGlobalIntrusion(interaction) {
+        return __awaiter(this, void 0, void 0, function* () {
+            yield DebugPanel.startIntrusion(interaction, "global", (module, userId) => module.forceGlobalIntrusion(userId));
+        });
+    }
+    static startCounterIntrusion(interaction) {
+        return __awaiter(this, void 0, void 0, function* () {
+            yield DebugPanel.startIntrusion(interaction, "counter", (module, userId) => module.forceCounterIntrusion(userId));
+        });
+    }
+    static startIntrusion(interaction, label, start) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const member = yield DebugPanel.authorize(interaction, "technician");
+            if (!member)
+                return;
+            const module = discord_module_1.ModuleRegistry.getModule(Intrusion_1.Intrusion.NAME);
+            if (!(module instanceof Intrusion_1.Intrusion)) {
+                yield simplediscordbot_1.Bot.interaction.reply(interaction, simplediscordbot_1.EmbedManager.error(`The ${Intrusion_1.Intrusion.NAME} module was not found`), true);
+                return;
+            }
+            yield simplediscordbot_1.Bot.interaction.defer(interaction, true);
+            let refusal;
+            try {
+                refusal = yield start(module, member.id);
+            }
+            catch (e) {
+                simplediscordbot_1.Bot.log.info(simplediscordbot_1.EmbedManager.error(`Start ${label} intrusion failed : ${e}`));
+                refusal = `The ${label} intrusion could not start, see the logs`;
+            }
+            yield simplediscordbot_1.Bot.interaction.send(interaction, refusal ? simplediscordbot_1.EmbedManager.error(refusal) : simplediscordbot_1.EmbedManager.success(`The ${label} intrusion was started`), true);
+        });
+    }
     static skipGlobalIntrusion(interaction) {
         return __awaiter(this, void 0, void 0, function* () {
             yield DebugPanel.skipIntrusion(interaction, Intrusion_1.Intrusion.discordIntrusion, "global");
@@ -210,5 +247,7 @@ DebugPanel.UPDATE_MEMBERS = "debugPanel:updateMembers";
 DebugPanel.FORCE_COUNTER = "debugPanel:forceCounter";
 DebugPanel.FORCE_COUNTER_MODAL = "debugPanel:forceCounterModal";
 DebugPanel.ARM_SCAM_TEST = "debugPanel:armScamTest";
+DebugPanel.START_GLOBAL_INTRUSION = "debugPanel:startGlobalIntrusion";
+DebugPanel.START_COUNTER_INTRUSION = "debugPanel:startCounterIntrusion";
 DebugPanel.SKIP_GLOBAL_INTRUSION = "debugPanel:skipGlobalIntrusion";
 DebugPanel.SKIP_COUNTER_INTRUSION = "debugPanel:skipCounterIntrusion";

@@ -37,7 +37,7 @@ class Counter extends discord_module_1.Module {
     }
     constructor() {
         super();
-        this.name = "Counter";
+        this.name = Counter.NAME;
         this.description = "Module to manage the counter and handle messages related to it.";
         this.initializeCounterMutex = new simplediscordbot_1.SimpleMutex();
         this.deletedMessageByBot = {};
@@ -426,6 +426,7 @@ class Counter extends discord_module_1.Module {
     }
 }
 exports.Counter = Counter;
+Counter.NAME = "Counter";
 Counter._COUNT = 0;
 Counter._EXPECTED = 0;
 Counter.DIFFERENCE_INTERVAL = 1000;

@@ -52,19 +52,18 @@ class AutomatonIntrusionDiscord extends AutomatonIntrusion_1.AutomatonIntrusion 
             catch (_a) { }
         });
     }
-    triggerBreach(message) {
+    triggerBreach(author) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a, _b, _c, _d;
+            var _a, _b;
             if (yield AutomatonIntrusion_1.AutomatonIntrusion.mutex.locked) {
                 simplediscordbot_1.Bot.log.error("Mutex locked, retry later");
                 return;
             }
             try {
                 this.initializeHack();
-                this.triggeredMessage = message;
-                yield this.createGameThread(this.channel.id, message);
-                yield this.notifyIntrusion(message, this.thread.url);
-                (_b = (_a = this.callbacks).onHackStart) === null || _b === void 0 ? void 0 : _b.call(_a, this._choosenStratagem, this.choosenStratagemCode, (_d = (_c = message.member) === null || _c === void 0 ? void 0 : _c.nickname) !== null && _d !== void 0 ? _d : message.author.displayName);
+                yield this.createGameThread(this.channel.id, author);
+                yield this.notifyIntrusion(author, this.thread.url);
+                (_b = (_a = this.callbacks).onHackStart) === null || _b === void 0 ? void 0 : _b.call(_a, this._choosenStratagem, this.choosenStratagemCode, author);
                 this.startTimeout();
             }
             catch (error) {

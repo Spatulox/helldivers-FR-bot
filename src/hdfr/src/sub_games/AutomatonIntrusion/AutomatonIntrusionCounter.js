@@ -46,17 +46,16 @@ class AutomatonIntrusionCounter extends AutomatonIntrusion_1.AutomatonIntrusion 
             "- Une flèche à la fois\n- Dans ce fil uniquement\n" +
             "- :warning: Le code peut se réinitialiser !";
     }
-    triggerBreach(message, count) {
+    triggerBreach(author, count) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a, _b, _c, _d;
+            var _a, _b;
             if ((yield AutomatonIntrusion_1.AutomatonIntrusion.mutex.locked) || !count)
                 return false;
             try {
                 this.initializeHack();
-                this.triggeredMessage = message;
-                yield this.createGameThread(HDFR_1.HDFR.channel.compteur, message);
-                yield this.notifyIntrusion(message, this.thread.url);
-                (_b = (_a = this.callbacks).onHackStart) === null || _b === void 0 ? void 0 : _b.call(_a, this._choosenStratagem, this.choosenStratagemCode, (_d = (_c = message.member) === null || _c === void 0 ? void 0 : _c.nickname) !== null && _d !== void 0 ? _d : message.author.displayName);
+                yield this.createGameThread(HDFR_1.HDFR.channel.compteur, author);
+                yield this.notifyIntrusion(author, this.thread.url);
+                (_b = (_a = this.callbacks).onHackStart) === null || _b === void 0 ? void 0 : _b.call(_a, this._choosenStratagem, this.choosenStratagemCode, author);
                 this.startDecrementTimer(count);
                 return count;
             }
@@ -84,7 +83,6 @@ class AutomatonIntrusionCounter extends AutomatonIntrusion_1.AutomatonIntrusion 
         });
         return __awaiter(this, arguments, void 0, function* (success, cancelled = false) {
             this.stopDecrement();
-            this.triggeredMessage = null;
             yield _super.endHack.call(this, success, cancelled);
         });
     }

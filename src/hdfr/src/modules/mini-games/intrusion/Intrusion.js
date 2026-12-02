@@ -33,7 +33,7 @@ class Intrusion extends discord_module_1.MultiModule {
     }
     constructor() {
         super();
-        this.name = "Automaton Intrusion";
+        this.name = Intrusion.NAME;
         this.description = "Gère les intrusions Automaton (Discord & Compteur)";
         this.globalIntrusionClass = new GlobalIntrusion_1.GlobalIntrusion();
         this.subModules = [
@@ -171,12 +171,11 @@ class Intrusion extends discord_module_1.MultiModule {
             if (!member || GlobalMemberManager_1.GlobalMemberManager.HDFR.isStaff(member) || Intrusion.discordActive)
                 return;
             // 3. Création & déclenchement
-            yield this.createDiscordIntrusion(guild, message, member);
+            yield this.createDiscordIntrusion(guild, Intrusion.authorName(message));
         });
     }
     static determineCounterIntrusion(message) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a;
             // Since it's kinda hard to sync everything between the Counter Module dans le IntrusionModule, we separate this ad call it from the Counter Module.
             if (!this.canSpawnCounter)
                 return;
@@ -184,9 +183,21 @@ class Intrusion extends discord_module_1.MultiModule {
             const canSpawn = simplediscordbot_1.BotEnv.dev ? Math.random() > probability : Math.random() < probability;
             if (!canSpawn)
                 return;
+            yield this.launchCounterIntrusion(Intrusion.authorName(message));
+        });
+    }
+    /** Nom du membre accusé d'avoir laissé entrer l'Automaton */
+    static authorName(message) {
+        var _a, _b;
+        return (_b = (_a = message.member) === null || _a === void 0 ? void 0 : _a.nickname) !== null && _b !== void 0 ? _b : message.author.displayName;
+    }
+    /** Lance l'intrusion du compteur, sans tirage ni vérification : c'est à l'appelant de les faire */
+    static launchCounterIntrusion(author) {
+        return __awaiter(this, void 0, void 0, function* () {
+            var _a;
             try {
                 Intrusion.lastCounterMarauder = new Date();
-                const result = yield Intrusion.counterIntrusion.triggerBreach(message, Counter_1.Counter.COUNT);
+                const result = yield Intrusion.counterIntrusion.triggerBreach(author, Counter_1.Counter.COUNT);
                 if (result !== false) {
                     this.resetCounterSpawn();
                     Intrusion.counterIntrusion.startDecrementTimer(Counter_1.Counter.COUNT);
@@ -197,6 +208,64 @@ class Intrusion extends discord_module_1.MultiModule {
                 (_a = Intrusion.counterIntrusion) === null || _a === void 0 ? void 0 : _a.endHack(false);
             }
         });
+    }
+    // 🤖 Déclenchement manuel (boutons du Debug Panel)
+    /**
+     * Lance une intrusion globale sans tirage ni cooldown. Le contrôle des droits est fait par
+     * l'appelant.
+     * @returns null si l'intrusion est lancée, sinon la raison du refus
+     */
+    forceGlobalIntrusion(technicianId) {
+        return __awaiter(this, void 0, void 0, function* () {
+            var _a, _b, _c, _d;
+            if (!this.enabled || !this.globalIntrusionClass.enabled) {
+                return `The ${this.globalIntrusionClass.name} module is disabled`;
+            }
+            const guild = yield simplediscordbot_1.GuildManager.find(HDFR_1.HDFR.guildID);
+            if (!guild)
+                return "The server was not found";
+            // Après l'await : un double clic ne doit pas écraser l'intrusion qui vient de démarrer
+            if (Intrusion.discordActive)
+                return "A global intrusion is already running";
+            yield this.createDiscordIntrusion(guild, (_b = (_a = simplediscordbot_1.Bot.client.user) === null || _a === void 0 ? void 0 : _a.displayName) !== null && _b !== void 0 ? _b : Intrusion.NAME);
+            if (!Intrusion.discordActive)
+                return "The global intrusion could not start, see the logs";
+            Intrusion.logForced(technicianId, "globale", (_d = (_c = Intrusion.discordIntrusion) === null || _c === void 0 ? void 0 : _c.AutomatonMessage) === null || _d === void 0 ? void 0 : _d.url);
+            return null;
+        });
+    }
+    /**
+     * Lance une intrusion du compteur sans tirage ni minimum de messages. Le contrôle des droits est
+     * fait par l'appelant.
+     * @returns null si l'intrusion est lancée, sinon la raison du refus
+     */
+    forceCounterIntrusion(technicianId) {
+        return __awaiter(this, void 0, void 0, function* () {
+            var _a, _b, _c, _d;
+            if (!this.enabled || !Intrusion.counterIntrusionClass.enabled) {
+                return `The ${Intrusion.counterIntrusionClass.name} module is disabled`;
+            }
+            // Sans lui, le décompte du maraudeur ne serait pas suivi
+            if (!((_a = discord_module_1.ModuleRegistry.getModule(Counter_1.Counter.NAME)) === null || _a === void 0 ? void 0 : _a.enabled)) {
+                return `The ${Counter_1.Counter.NAME} module is disabled`;
+            }
+            if (!Intrusion.counterIntrusion || !Counter_1.Counter.COUNT)
+                return "The counter is not loaded yet or is at 0";
+            if (Intrusion.counterActive)
+                return "A counter intrusion is already running";
+            yield Intrusion.launchCounterIntrusion((_c = (_b = simplediscordbot_1.Bot.client.user) === null || _b === void 0 ? void 0 : _b.displayName) !== null && _c !== void 0 ? _c : Intrusion.NAME);
+            if (!Intrusion.counterActive)
+                return "The counter intrusion could not start, see the logs";
+            Intrusion.logForced(technicianId, "du compteur", (_d = Intrusion.counterIntrusion.AutomatonMessage) === null || _d === void 0 ? void 0 : _d.url);
+            return null;
+        });
+    }
+    static logForced(technicianId, type, url) {
+        const embed = simplediscordbot_1.EmbedManager.create();
+        embed.setTitle("Intrusion Automaton déclenchée manuellement");
+        embed.setDescription(`<@${technicianId}> a déclenché une intrusion ${type} depuis le Debug Panel : ${url !== null && url !== void 0 ? url : "N/A"}`);
+        simplediscordbot_1.Bot.log.info(embed);
+        MessageManager_1.MessageManager.sendToAdminChannel(embed, BotType_1.BotType.HDFR);
     }
     // ⚙️ Logique Compteur Intrusion (6% jour / 4% nuit)
     handleCounterIntrusion(message) {
@@ -227,7 +296,7 @@ class Intrusion extends discord_module_1.MultiModule {
         });
     }
     // 📊 Callbacks unifiés
-    createDiscordIntrusion(guild, message, _member) {
+    createDiscordIntrusion(guild, author) {
         return __awaiter(this, void 0, void 0, function* () {
             var _a;
             Intrusion.discordIntrusion = new AutomatonIntrusionDiscord_1.AutomatonIntrusionDiscord(guild, {
@@ -240,7 +309,7 @@ class Intrusion extends discord_module_1.MultiModule {
                 // Garde-fou : si triggerBreach échoue sans passer par onHackEnd, le cooldown est quand
                 // même armé. Il est réarmé à la vraie fin de l'intrusion dans logDiscordEnd().
                 Intrusion.armGlobalCooldown();
-                yield Intrusion.discordIntrusion.triggerBreach(message);
+                yield Intrusion.discordIntrusion.triggerBreach(author);
             }
             catch (error) {
                 simplediscordbot_1.Bot.log.info(simplediscordbot_1.EmbedManager.error(`Discord Intrusion failed: ${error}`));
@@ -372,6 +441,7 @@ class Intrusion extends discord_module_1.MultiModule {
     }
 }
 exports.Intrusion = Intrusion;
+Intrusion.NAME = "Automaton Intrusion";
 Intrusion.counterIntrusionClass = new CounterIntrusion_1.CounterIntrusion();
 // Instances singleton
 Intrusion.discordIntrusion = null;

@@ -100,6 +100,8 @@ class RegisterInteraction {
             this.manager.registerButton(DebugPanel_1.DebugPanel.UPDATE_MEMBERS, DebugPanel_1.DebugPanel.updateMembers);
             this.manager.registerButton(DebugPanel_1.DebugPanel.FORCE_COUNTER, DebugPanel_1.DebugPanel.forceCounter);
             this.manager.registerButton(DebugPanel_1.DebugPanel.ARM_SCAM_TEST, DebugPanel_1.DebugPanel.armScamTest);
+            this.manager.registerButton(DebugPanel_1.DebugPanel.START_GLOBAL_INTRUSION, DebugPanel_1.DebugPanel.startGlobalIntrusion);
+            this.manager.registerButton(DebugPanel_1.DebugPanel.START_COUNTER_INTRUSION, DebugPanel_1.DebugPanel.startCounterIntrusion);
             this.manager.registerButton(DebugPanel_1.DebugPanel.SKIP_GLOBAL_INTRUSION, DebugPanel_1.DebugPanel.skipGlobalIntrusion);
             this.manager.registerButton(DebugPanel_1.DebugPanel.SKIP_COUNTER_INTRUSION, DebugPanel_1.DebugPanel.skipCounterIntrusion);
         });

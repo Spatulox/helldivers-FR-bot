@@ -20,18 +20,17 @@ class AutomatonIntrusion extends BaseAutomatonIntrusion_1.BaseAutomatonIntrusion
     get notificationChannels() {
         return [HDFR_1.HDFR.channel.blabla_jeu];
     }
-    createIntrusionMessage(message) {
-        var _a;
-        const personMessage = `-# ${((_a = message.member) === null || _a === void 0 ? void 0 : _a.nickname) || message.author.globalName} ${this.rp_message_choosen}`;
+    /** @param author nom affiché du responsable de l'intrusion, dans le message public */
+    createIntrusionMessage(author) {
+        const personMessage = `-# ${author} ${this.rp_message_choosen}`;
         const randomMedia = this.getRandomMessage(this.possible_automaton_message);
         return randomMedia.startsWith("http")
             ? `[${personMessage}](${randomMedia})`
             : `${personMessage}\n${randomMedia}`;
     }
-    notifyIntrusion(message, messageUrl) {
+    notifyIntrusion(author, messageUrl) {
         return __awaiter(this, void 0, void 0, function* () {
-            var _a;
-            const personMessage = `-# ${((_a = message.member) === null || _a === void 0 ? void 0 : _a.nickname) || message.author.globalName} ${this.rp_message_choosen}\n`;
+            const personMessage = `-# ${author} ${this.rp_message_choosen}\n`;
             const helpMessage = `Venez aider à détruire l'ennemi dans ${messageUrl}`;
             for (const channelId of this.notificationChannels) {
                 try {
@@ -43,9 +42,9 @@ class AutomatonIntrusion extends BaseAutomatonIntrusion_1.BaseAutomatonIntrusion
             }
         });
     }
-    createGameThread(channelId, message) {
+    createGameThread(channelId, author) {
         return __awaiter(this, void 0, void 0, function* () {
-            const automatonMessage = yield this.sendWebhook(this.createIntrusionMessage(message), channelId);
+            const automatonMessage = yield this.sendWebhook(this.createIntrusionMessage(author), channelId);
             if (!automatonMessage)
                 throw new Error("Webhook message failed");
             this._AutomatonMessage = automatonMessage;

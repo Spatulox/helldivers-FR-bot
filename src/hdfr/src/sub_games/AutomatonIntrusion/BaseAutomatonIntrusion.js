@@ -62,7 +62,6 @@ class BaseAutomatonIntrusion {
         this.rp_message_choosen = "";
         this._thread = null;
         this._AutomatonMessage = null;
-        this.triggeredMessage = null;
         this.callbacks = options !== null && options !== void 0 ? options : {};
         this.stratagems = this.flattenHelldiversStratagems();
         this.webhookMember = {
@@ -131,7 +130,6 @@ class BaseAutomatonIntrusion {
     resetHack() {
         this._AutomatonMessage = null;
         this.isInHackedState = false;
-        this.triggeredMessage = null;
         this._thread = null;
     }
     chooseRpMessage() {
