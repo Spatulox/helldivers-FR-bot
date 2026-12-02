@@ -1,6 +1,6 @@
 Privacy Policy
 
-Last updated: 19/11/2026
+Last updated: 02/12/2026
 
 This document applies to the Discord bots of this GitHub repository:
 - **Helldivers [FR]** — the community bot of the French Helldivers 2 Discord server ("the HDFR server");
@@ -55,6 +55,10 @@ A copy of a message (text and attachments) is posted in private staff channels o
 when:
 - the message triggered an anti-scam sanction, or was deleted by the "Delete occurrences" moderation
   command;
+- the anti-scam detection reported the message as suspicious (same message repeated across channels,
+  several images in one message, or known scam image), even when no sanction follows: the report
+  contains the author's ID and username, a link to the message and, depending on the detection, an
+  excerpt of its text, its images and the text read in them by OCR;
 - a message with attachments was deleted;
 - a message was removed from the gallery or the counting channel, or edited/deleted there.
 
@@ -63,13 +67,14 @@ in a private channel of the Bot's monitoring server, only accessible to the peop
 Bot and review the scam image bank.
 
 4.4 Scam image bank
-Perceptual hashes (fingerprints) of images recognised as scams, with their review status. A hash
-cannot be turned back into the image and is not linked to a user.
+Perceptual hashes (fingerprints) of images recognised as scams, with their review status and the user
+ID of the technician who reviewed them. A hash cannot be turned back into the image and is not linked
+to the author of the image.
 
 4.5 Member profile
 On the HDFR server, the Bot reads members' nicknames, roles and server tag to apply the server
-rules: one level role per member, nickname matching that role, removal of unpingable characters or
-emojis, and alerts to moderators for forbidden server tags. Nicknames and roles are changed on
+rules: one level role per member, nickname matching that role, unpingable nicknames replaced by the
+username, and alerts to moderators for forbidden server tags. Nicknames and roles are changed on
 Discord directly; the Bot does not keep a copy.
 
 4.6 Presence
