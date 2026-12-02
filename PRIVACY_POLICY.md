@@ -100,9 +100,11 @@ against scams, and operating the Bot's features.
 
 6. Data Storage and Security
 Data stored by the Bot (scam image bank, activity statistics, identifiers of its own messages and of
-the MEE6 account) is kept in files on the Bot's host. Link request limits are only kept in memory. Copies listed in 4.3 are stored on Discord, in channels only accessible to
-moderators or to the Bot's maintainers. The Bot's host is managed by a hosting provider, which is
-responsible for the security of its infrastructure.
+the MEE6 account) is kept in files on the Bot's host. These files are encrypted at rest (AES-256-GCM),
+except the shared scam image bank: it is public in the Bot's repository and contains no user data.
+Link request limits are only kept in memory. Copies listed in 4.3 are stored on Discord, in channels
+only accessible to moderators or to the Bot's maintainers. The Bot's host is managed by a hosting
+provider, which is responsible for the security of its infrastructure.
 
 7. Data Sharing
 Data is not sold or shared with third parties, except:
